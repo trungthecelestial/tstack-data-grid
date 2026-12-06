@@ -1,5 +1,7 @@
 # TStack Data Grid
 
+[![npm](https://img.shields.io/npm/v/tstack-data-grid)](https://www.npmjs.com/package/tstack-data-grid)
+
 A React data grid inspired by the features, structure and usage of [MUI X Data Grid](https://mui.com/x/react-data-grid/).
 
 ## Layout
