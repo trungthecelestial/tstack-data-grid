@@ -16,9 +16,9 @@ import {
   type GridDataSource,
   type GridDataSourceGetRowsParams,
   type GridLocaleText,
-} from '@tstack/data-grid';
+} from 'tstack-data-grid';
 // Types `theme.components.MuiDataGrid` for the themes below.
-import type {} from '@tstack/data-grid/themeAugmentation';
+import type {} from 'tstack-data-grid/themeAugmentation';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CssBaseline from '@mui/material/CssBaseline';

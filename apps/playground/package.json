@@ -10,7 +10,7 @@
     "clean": "rimraf dist .turbo"
   },
   "dependencies": {
-    "@tstack/data-grid": "workspace:*",
+    "tstack-data-grid": "workspace:*",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
     "@mui/icons-material": "^7.3.0",

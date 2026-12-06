@@ -29,15 +29,15 @@ importers:
       '@mui/material':
         specifier: ^7.3.0
         version: 7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tstack/data-grid':
-        specifier: workspace:*
-        version: link:../../packages/data-grid
       react:
         specifier: ^19.1.0
         version: 19.3.1
       react-dom:
         specifier: ^19.1.0
         version: 19.3.1(react@19.3.1)
+      tstack-data-grid:
+        specifier: workspace:*
+        version: link:../../packages/data-grid
     devDependencies:
       '@tstack/typescript-config':
         specifier: workspace:*

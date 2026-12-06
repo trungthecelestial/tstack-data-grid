@@ -1,5 +1,5 @@
 {
-  "name": "@tstack/data-grid",
+  "name": "tstack-data-grid",
   "version": "0.1.0",
   "description": "A React data grid inspired by MUI X Data Grid",
   "license": "MIT",
