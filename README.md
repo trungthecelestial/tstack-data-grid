@@ -35,10 +35,10 @@ To try changes that are not published yet, build the package from this repositor
 # in this repository
 pnpm install
 pnpm --filter tstack-data-grid build
-cd packages/data-grid && pnpm pack        # writes tstack-data-grid-0.1.0.tgz
+cd packages/data-grid && pnpm pack        # writes tstack-data-grid-0.1.1.tgz
 
 # in your app
-pnpm add /path/to/tstack-data-grid-0.1.0.tgz
+pnpm add /path/to/tstack-data-grid-0.1.1.tgz
 ```
 
 Inside a pnpm workspace that contains this repository, `"tstack-data-grid": "workspace:*"` works instead.
