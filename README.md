@@ -1,7 +1,7 @@
 # TStack Data Grid
 
 [![npm](https://img.shields.io/npm/v/tstack-data-grid)](https://www.npmjs.com/package/tstack-data-grid)
-[![license](https://img.shields.io/npm/l/tstack-data-grid)](LICENSE)
+[![license](https://img.shields.io/npm/l/tstack-data-grid)](https://github.com/trungthecelestial/tstack-data-grid/blob/main/LICENSE)
 
 A React data grid inspired by the features, structure and usage of [MUI X Data Grid](https://mui.com/x/react-data-grid/).
 
