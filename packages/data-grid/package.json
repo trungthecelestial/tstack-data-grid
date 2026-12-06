@@ -1,8 +1,17 @@
 {
   "name": "@tstack/data-grid",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A React data grid inspired by MUI X Data Grid",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trungthecelestial/tstack-data-grid.git",
+    "directory": "packages/data-grid"
+  },
+  "homepage": "https://github.com/trungthecelestial/tstack-data-grid#readme",
+  "bugs": {
+    "url": "https://github.com/trungthecelestial/tstack-data-grid/issues"
+  },
   "sideEffects": false,
   "type": "module",
   "main": "./dist/index.cjs",
