@@ -288,3 +288,7 @@ The `themeAugmentation` import types `MuiDataGrid` in the theme. Leave it out in
 | `pnpm dev` | Watch the library and run the playground |
 | `pnpm typecheck` | Type-check every workspace |
 | `pnpm test` | Run unit tests |
+
+## License
+
+[MIT](LICENSE)
