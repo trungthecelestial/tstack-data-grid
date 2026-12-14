@@ -8,15 +8,29 @@ export interface CsvOptions {
   raw?: boolean;
   /** Prepends a byte order mark so Excel reads the file as UTF-8. */
   utf8WithBom?: boolean;
-  /** Prefixes text that a spreadsheet would read as a formula with `'`. */
+  /** Prefixes cells and headers that a spreadsheet would read as a formula with `'`. */
   escapeFormulas?: boolean;
 }
 
 const FORMULA_START = /^[=+\-@\t\r]/;
 
-/** Text cells that start like a formula get a leading `'`. Numbers, such as negative ones, are left alone. */
-function escapeFormula<R extends GridValidRowModel>(text: string, row: R, column: GridColDef<R>): string {
-  return column.type !== 'number' && typeof getCellValue(row, column) === 'string' && FORMULA_START.test(text) ? `'${text}` : text;
+/** A signed number, with or without units. A formula that calls a function or reads another document needs one of `(`, `|` or `!`. */
+const SIGNED_NUMBER = /^[+-][^(|!]*$/;
+
+/** Number columns may hold their numbers as text, the way many servers send decimals. */
+function isNumeric(value: unknown, column: GridColDef<any>): boolean {
+  return (
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    (column.type === 'number' && typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))
+  );
+}
+
+const escapeFormula = (text: string) => (FORMULA_START.test(text) ? `'${text}` : text);
+
+/** Cells whose exported text starts like a formula get a leading `'`, whatever their value is. Numbers, such as negative ones, are left alone. */
+function escapeCellFormula<R extends GridValidRowModel>(text: string, row: R, column: GridColDef<R>): string {
+  return SIGNED_NUMBER.test(text) && isNumeric(getCellValue(row, column), column) ? text : escapeFormula(text);
 }
 
 function exportValue<R extends GridValidRowModel>(row: R, column: GridColDef<R>, raw = false): string {
@@ -43,14 +57,21 @@ export function buildCsv<R extends GridValidRowModel>(
 ): string {
   const lines: string[] = [];
   if (includeHeaders) {
-    lines.push(columns.map((column) => escapeCsv(column.headerName ?? column.field, delimiter)).join(delimiter));
+    lines.push(
+      columns
+        .map((column) => {
+          const text = column.headerName ?? column.field;
+          return escapeCsv(escapeFormulas ? escapeFormula(text) : text, delimiter);
+        })
+        .join(delimiter),
+    );
   }
   for (const row of rows) {
     lines.push(
       columns
         .map((column) => {
           const text = exportValue(row, column, raw);
-          return escapeCsv(escapeFormulas ? escapeFormula(text, row, column) : text, delimiter);
+          return escapeCsv(escapeFormulas ? escapeCellFormula(text, row, column) : text, delimiter);
         })
         .join(delimiter),
     );

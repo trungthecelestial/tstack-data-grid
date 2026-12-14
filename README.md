@@ -168,6 +168,8 @@ Pass `dataSource` and sorting, filtering and pagination run on your server. The 
 
 Responses are cached for five minutes. Pass your own `dataSourceCache`, or `null` to turn it off. `apiRef.current.refetch()` empties the cache and loads again.
 
+Passing another `dataSource` object drops the loaded rows, the cache, open editors and the undo history, then loads from the new one. Create the object outside the component or with `useMemo`, because an inline `dataSource={{ ... }}` is a new one on every render. Cache keys do not name the source, so do not share one `dataSourceCache` between grids that read different data.
+
 Only the top level is paginated, so a response for `groupKeys` with entries should hold all children of that parent.
 
 ### Server-side pivoting
@@ -242,7 +244,7 @@ The pivot panel lists the unused fields at the top. Drag them into rows, columns
 | `autosizeOnMount`, `autosizeOptions` | Fits columns to their content on mount, and sets the autosize defaults |
 | `getDetailPanelHeight` returning `'auto'` | Sizes a detail panel to its content |
 
-CSV exports prefix text that starts like a formula (`=`, `+`, `-`, `@`) with `'`. Pass `escapeFormulas: false` in `csvOptions` to turn it off.
+CSV exports prefix cells and headers that start like a formula (`=`, `+`, `-`, `@`) with `'`, except numbers. Pass `escapeFormulas: false` in `csvOptions` to turn it off. Copying cells does not add the prefix, so the copied text stays as it is.
 
 ## Keyboard
 
