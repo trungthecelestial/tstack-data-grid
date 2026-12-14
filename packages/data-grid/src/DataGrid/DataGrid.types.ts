@@ -675,7 +675,7 @@ export interface GridCsvExportOptions {
   includeHeaders?: boolean;
   /** Prepends a byte order mark so Excel reads the file as UTF-8. Defaults to false. */
   utf8WithBom?: boolean;
-  /** Prefixes text starting with `=`, `+`, `-`, `@`, tab or carriage return with `'`, so spreadsheets do not run it as a formula. Defaults to true. */
+  /** Prefixes cells and headers, except numbers, starting with `=`, `+`, `-`, `@`, tab or carriage return with `'`, so spreadsheets do not run it as a formula. Defaults to true. */
   escapeFormulas?: boolean;
   /** Picks the rows to export. Defaults to every filtered row. */
   getRowsToExport?: (params: { apiRef: GridApi }) => GridRowId[];
@@ -1044,6 +1044,7 @@ export interface DataGridProps<R extends GridValidRowModel = GridValidRowModel> 
   /**
    * Fetches `rows` and `rowCount` for the current sort, filter and page, and again whenever one of them changes.
    * Turns sorting, filtering and pagination to `server` mode. Results of stale requests are dropped.
+   * Another object counts as another source and starts over without the old rows, so keep it stable, for example with `useMemo`.
    */
   dataSource?: GridDataSource<R>;
   /** Stores `dataSource` responses, for five minutes by default. Pass `null` to always ask the server. `apiRef.refetch` and saved edits clear it. */

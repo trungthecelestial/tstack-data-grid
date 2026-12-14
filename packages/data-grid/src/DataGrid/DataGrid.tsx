@@ -166,6 +166,12 @@ const LIST_VIEW_FIELD = '__list_view__';
 /** The first column of a grouped Excel export, which holds the group labels. */
 const EXPORT_GROUP_FIELD = '__export_group__';
 /** Key of a detail panel in the measured heights, which share their map with rows. */
+/** Selections are built in a `Map`, since writing a row id such as `__proto__` to a plain object would change every object on the page. */
+const selectCell = (selection: Map<string, Record<string, boolean>>, id: GridRowId, field: string) => {
+  const key = String(id);
+  selection.set(key, { ...selection.get(key), [field]: true });
+};
+
 const detailKey = (id: GridRowId) => `\u0000detail\u0000${String(id)}`;
 const DEFAULT_HISTORY_STACK_SIZE = 30;
 
@@ -1724,6 +1730,17 @@ function DataGridBase<R extends GridValidRowModel = GridValidRowModel>(props: Da
     }
   }, [rowsById, userColumnMap, processRowUpdate, onProcessRowUpdateError, applyRowResults, pushHistory, emit]);
 
+  // An open editor and the history hold values of the previous data source, which must not be saved to the new one.
+  const sourceVersion = serverRows?.sourceVersion;
+  const sourceVersionRef = useRef(sourceVersion);
+  useEffect(() => {
+    if (sourceVersionRef.current !== sourceVersion) {
+      sourceVersionRef.current = sourceVersion;
+      setEditing(null);
+      clearHistory();
+    }
+  }, [sourceVersion, clearHistory]);
+
   /** Moves one step through the history. A step whose rows changed since (for example new `rows`) empties the history instead. */
   const applyHistory = async (direction: 'undo' | 'redo'): Promise<boolean> => {
     const history = historyRef.current;
@@ -2071,7 +2088,7 @@ function DataGridBase<R extends GridValidRowModel = GridValidRowModel>(props: Da
 
   /** Selects the rectangle of data cells between two positions on the current page. */
   const selectCellRange = (from: { row: number; col: number }, to: { row: number; col: number }) => {
-    const next: GridCellSelectionModel = {};
+    const next = new Map<string, Record<string, boolean>>();
     for (let row = Math.min(from.row, to.row); row <= Math.max(from.row, to.row); row += 1) {
       const id = pageRowIds[row];
       if (id === undefined) {
@@ -2080,11 +2097,11 @@ function DataGridBase<R extends GridValidRowModel = GridValidRowModel>(props: Da
       for (let col = Math.min(from.col, to.col); col <= Math.max(from.col, to.col); col += 1) {
         const column = columns[col];
         if (column && !isSpecialField(column.field)) {
-          (next[id] ??= {})[column.field] = true;
+          selectCell(next, id, column.field);
         }
       }
     }
-    setCellSelection(next);
+    setCellSelection(Object.fromEntries(next));
   };
 
   const handleCellMouseDown = (event: MouseEvent, id: GridRowId, row: number | null, col: number, field: string) => {
@@ -2097,13 +2114,10 @@ function DataGridBase<R extends GridValidRowModel = GridValidRowModel>(props: Da
     }
     cellAnchorRef.current = { row, col };
     if (event.ctrlKey || event.metaKey) {
-      const next: GridCellSelectionModel = {};
-      for (const [rowId, fields] of Object.entries(cellSelection)) {
-        next[rowId] = { ...fields };
-      }
-      const current = next[id] ?? {};
-      next[id] = { ...current, [field]: !current[field] };
-      setCellSelection(next);
+      const next = new Map(Object.entries(cellSelection));
+      const current = next.get(String(id));
+      next.set(String(id), { ...current, [field]: !current?.[field] });
+      setCellSelection(Object.fromEntries(next));
       return;
     }
     selectCellRange({ row, col }, { row, col });
@@ -2644,19 +2658,19 @@ function DataGridBase<R extends GridValidRowModel = GridValidRowModel>(props: Da
       if (!cellSelectionEnabled || from.row === -1 || to.row === -1 || from.col === -1 || to.col === -1) {
         return;
       }
-      const next: GridCellSelectionModel = keepOtherSelected
-        ? Object.fromEntries(Object.entries(cellSelection).map(([id, fields]) => [id, { ...fields }]))
-        : {};
+      const next = new Map<string, Record<string, boolean>>(
+        keepOtherSelected ? Object.entries(cellSelection).map(([id, fields]) => [id, { ...fields }]) : [],
+      );
       for (let row = Math.min(from.row, to.row); row <= Math.max(from.row, to.row); row += 1) {
         const id = pageRowIds[row] as GridRowId;
         for (let col = Math.min(from.col, to.col); col <= Math.max(from.col, to.col); col += 1) {
           const column = columns[col];
           if (column && !isSpecialField(column.field)) {
-            (next[id] ??= {})[column.field] = true;
+            selectCell(next, id, column.field);
           }
         }
       }
-      setCellSelection(next);
+      setCellSelection(Object.fromEntries(next));
     },
     setExpandedDetailPanels: (ids) => setDetailIds(ids),
     isColumnPinned: (field) => (pinned.left?.includes(field) ? 'left' : pinned.right?.includes(field) ? 'right' : false),

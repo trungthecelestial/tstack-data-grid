@@ -24,6 +24,7 @@ const NO_GROUP_KEYS: string[] = [];
 const NO_FIELDS: readonly string[] = [];
 const NO_MODEL: GridAggregationModel = {};
 const NO_CHILDREN = new Map<GridRowId, never[]>();
+const NO_ROOT = { rows: [], rowCount: 0 };
 /** Rows requested at a time when lazy loading runs on the "All" page size. */
 const FALLBACK_CHUNK_SIZE = 100;
 
@@ -51,6 +52,8 @@ export interface GridServerRows<R extends GridValidRowModel> {
   footerAggregates: Record<string, unknown> | null;
   /** Changes when loaded children no longer apply, so expanded rows load theirs again. */
   childrenKey: string;
+  /** Changes when the grid gets another data source, so nothing typed into the old rows reaches the new ones. */
+  sourceVersion: number;
   onRenderedRangeChange?: (start: number, end: number) => void;
 }
 
@@ -121,14 +124,34 @@ export function useGridDataSource<R extends GridValidRowModel>(
   const groupFields = nestsByColumns ? effectiveGroupingModel : NO_FIELDS;
   const sentPivotModel = pivotApplied ? pivotModel : undefined;
 
-  const [root, setRoot] = useState<{ rows: readonly R[]; rowCount: number; aggregateRow?: R }>({ rows: [], rowCount: 0 });
+  const [root, setRoot] = useState<{ rows: readonly R[]; rowCount: number; aggregateRow?: R }>(NO_ROOT);
   const [childrenByParent, setChildrenByParent] = useState<ReadonlyMap<GridRowId, readonly R[]>>(NO_CHILDREN);
   const [lazy, setLazy] = useState<LazyState<R>>({ chunks: new Map(), rowCount: null, loadedEnd: 0 });
   const [loading, setLoading] = useState(true);
   const [refetchTick, setRefetchTick] = useState(0);
 
+  // Rows of one source must never show under another, such as after a switch of user. Resetting while rendering drops them before anything paints.
+  const [source, setSource] = useState({ dataSource, version: 0 });
+  if (source.dataSource !== dataSource) {
+    setSource({ dataSource, version: source.version + 1 });
+    setRoot(NO_ROOT);
+    setChildrenByParent(NO_CHILDREN);
+    setLazy({ chunks: new Map(), rowCount: null, loadedEnd: 0 });
+    setPivotColumnTree(undefined);
+    setLoading(true);
+  }
+
   const cache = useMemo(() => (dataSourceCache === undefined ? new GridDataSourceCacheDefault() : dataSourceCache), [dataSourceCache]);
-  const queryKey = JSON.stringify([sortModel, filterModel, groupFields, aggregationModel, nests, sentPivotModel ?? null, refetchTick]);
+  // Cache keys do not name the source. This runs before the effects that load rows, so they never read an answer of the old source.
+  const cachedSourceRef = useRef(dataSource);
+  useEffect(() => {
+    if (cachedSourceRef.current !== dataSource) {
+      cachedSourceRef.current = dataSource;
+      cache?.clear();
+    }
+  }, [dataSource, cache]);
+
+  const queryKey = JSON.stringify([sortModel, filterModel, groupFields, aggregationModel, nests, sentPivotModel ?? null, refetchTick, source.version]);
   const chunkSize = paginationModel.pageSize > 0 ? paginationModel.pageSize : FALLBACK_CHUNK_SIZE;
 
   const latest = useRef({ dataSource, sortModel, filterModel, groupFields, aggregationModel, paginationModel, queryKey, chunkSize, sentPivotModel });
@@ -156,8 +179,12 @@ export function useGridDataSource<R extends GridValidRowModel>(
       if (cached) {
         return cached as GridDataSourceGetRowsResult<R>;
       }
-      const response = await latest.current.dataSource.getRows(params);
-      cache?.set(params, response);
+      const requested = latest.current.dataSource;
+      const response = await requested.getRows(params);
+      // An answer that arrives after a switch would put the old source's rows back in the emptied cache.
+      if (latest.current.dataSource === requested) {
+        cache?.set(params, response);
+      }
       return response;
     },
     [cache],
@@ -318,6 +345,7 @@ export function useGridDataSource<R extends GridValidRowModel>(
   const onFetchChildren = useCallback(
     ({ id }: { id: GridRowId }) => {
       const key = latest.current.queryKey;
+      const requested = latest.current.dataSource;
       const params = makeParams(latest.current.paginationModel, pathRef.current.get(id) ?? []);
       return request(params).then(
         (response) => {
@@ -325,7 +353,7 @@ export function useGridDataSource<R extends GridValidRowModel>(
             setChildrenByParent((previous) => new Map(previous).set(id, response.rows));
           }
         },
-        (error: unknown) => latest.current.dataSource.onError?.(error, params),
+        (error: unknown) => requested.onError?.(error, params),
       );
     },
     [makeParams, request],
@@ -395,6 +423,10 @@ export function useGridDataSource<R extends GridValidRowModel>(
         const updatedRow = userProcessRowUpdate ? await userProcessRowUpdate(newRow, oldRow) : newRow;
         const rowId = userGetRowId(oldRow);
         const saved = (await dataSource.updateRow?.({ rowId, updatedRow, previousRow: oldRow })) ?? updatedRow;
+        // The rows on screen belong to another source now, and may reuse this row's id.
+        if (latest.current.dataSource !== dataSource) {
+          return saved;
+        }
         // Cached pages and aggregates may include the old value.
         cache?.clear();
         const patch = (rows: readonly R[]) => (rows.some((row) => userGetRowId(row) === rowId) ? rows.map((row) => (userGetRowId(row) === rowId ? saved : row)) : rows);
@@ -414,6 +446,7 @@ export function useGridDataSource<R extends GridValidRowModel>(
     getAggregatedValue,
     footerAggregates,
     childrenKey: queryKey,
+    sourceVersion: source.version,
     onRenderedRangeChange: isLazy ? onRenderedRangeChange : undefined,
   };
 
